@@ -1,0 +1,80 @@
+# Securityrapport – pentest 19-12-2026 03:38 (Europe/Brussels)
+**Type run:** volledig (nachtelijke run)
+**Repository:** `yannickgijbelsdev/YNNCK_Release` (publiek) – gescand op commit `84014e0a28b6a450093c0311854987af7b4c8858`
+**Branch met fixes:** `security/pentest-2026-12-19-0338`
+
+## Samenvatting
+| Ernst | Aantal | Opgelost in deze branch |
+|---|---|---|
+| Kritiek | 0 | 0 |
+| Hoog | 0 | 0 |
+| Middel | 1 | 1 |
+| Laag | 4 | 2 |
+| Info | 3 | 1 |
+
+Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, en een eigen zoektocht naar wachtwoorden, MongoDB-URL's met inloggegevens, JWT-secrets, standaard admin-accounts, private keys en ooit gecommitte `.env`-bestanden leverde ook niets op. De backend heeft geen login, geen admin-endpoints, geen database en geen uploads; het is een kleine proxy voor Clara-artikels, afbeeldingen en de sitemap.
+
+## Bevindingen
+
+### 1. [Middel] Afbeeldingsproxy `/api/img` kon eindeloos varianten van dezelfde afbeelding laten downloaden, herschalen en opslaan – OPGELOST
+- **Bestand:** `backend/server.py` regel 134–158 (`valid_src`, `image`), ook `warm_images` regel 184
+- **Wat is het risico?** De proxy controleerde alleen of `src` begint met het toegelaten objectstorage-voorvoegsel. Alles wat erachter kwam werd aanvaard: een querystring (`?x=1`, `?x=2`, …), een `#fragment`, `./`-segmenten, dubbele slashes of percent-encoding. Elke variant is voor de server een nieuwe afbeelding: hij downloadt het bestand opnieuw, herschaalt het naar vier breedtes (LANCZOS + WebP-encodering, zwaar voor de CPU) en schrijft vier nieuwe bestanden in `/tmp/ynnck-img`. Er is geen limiet op het aantal gelijktijdige taken en geen maximumgrootte voor de cache. Zonder login kan iemand zo de CPU van de server bezet houden en de schijf laten vollopen.
+- **Hoe zou een aanvaller dit gebruiken (concept):** een script vraagt duizenden keren `/api/img?src=<bestaande afbeelding>?v=<teller>&w=480` op. Objectstorage negeert de onbekende parameter en geeft telkens de echte afbeelding terug, die de server telkens opnieuw verwerkt en opslaat.
+- **Fix:** nieuwe functie `valid_src()`: na het voorvoegsel zijn alleen nog `A-Z a-z 0-9 . _ ~ -` en enkele `/` toegelaten, geen segment mag met een punt beginnen en `..` blijft verboden. Zo heeft elke afbeelding nog maar één geldige schrijfwijze. Alle echte Clara-sleutels (`content/<uuid>/<uuid>_<hash>.jpeg`, `editor/<uuid>.mp4`) blijven werken (gecontroleerd tegen alle URL's in de repo). `warm_images` gebruikt dezelfde controle.
+- **Aanbeveling bovenop de fix:** begrens het aantal gelijktijdige `build_images`-taken (bv. een `asyncio.Semaphore(4)`), ruim `/tmp/ynnck-img` periodiek op (bv. een systemd-tmpfiles-regel) en stel een rate limit in op `/api/` in nginx (`limit_req`).
+
+### 2. [Laag] CORS stond credentials toe met standaard origin `*` – OPGELOST
+- **Bestand:** `backend/server.py` regel 212–218
+- **Wat is het risico?** Als `CORS_ORIGINS` ontbreekt, valt de backend terug op `*` met `allow_credentials=True`. Starlette weerkaatst dan de origin van elke website. De API gebruikt geen cookies of login, dus de impact is klein, maar het is een gevaarlijke standaard voor later. In productie zet `DEPLOY.md` `CORS_ORIGINS="https://ynnck.dev"`, wat goed is.
+- **Hoe zou een aanvaller dit gebruiken (concept):** als er later een ingelogd endpoint bijkomt, kan een kwaadaardige site met de cookies van een bezoeker antwoorden van de API uitlezen.
+- **Fix:** `allow_credentials=False` (de frontend stuurt geen credentials, dus er verandert niets voor bezoekers).
+
+### 3. [Laag] Kwetsbare frontend-bibliotheken (react-router, follow-redirects) – OPGELOST
+- **Bestand:** `frontend/package.json` regel 54 (`react-router-dom`), 98 (`resolutions.react-router`), 104 (`resolutions.follow-redirects`)
+- **Wat is het risico?** react-router 7.18.4 heeft adviezen voor een denial of service via route-matching en prototype pollution (opgelost in 7.18.5). follow-redirects 1.16.0 kan in sommige gevallen headers met inloggegevens doorsturen bij een redirect naar een ander domein (opgelost in 1.16.2).
+- **Hoe zou een aanvaller dit gebruiken (concept):** een gemanipuleerde URL laat de router in de browser van de bezoeker veel rekenwerk doen (enkel lokale hinder).
+- **Fix:** patch-updates naar `react-router-dom`/`react-router` 7.18.7 en `follow-redirects` 1.16.3 (versies van meer dan twee weken oud). De build slaagt.
+
+### 4. [Laag] Geen security-headers in de nginx-configuratie uit `DEPLOY.md` – AANBEVELING
+- **Bestand:** `DEPLOY.md` regel 73–95
+- **Wat is het risico?** Het nginx-voorbeeld zet geen `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy` of `Content-Security-Policy`. Zonder die headers kan de site in een iframe geladen worden (clickjacking) en is er geen extra verdediging als er ooit HTML uit het CMS ontsnapt.
+- **Hoe zou een aanvaller dit gebruiken (concept):** de site onzichtbaar in een iframe op een andere pagina laden en bezoekers laten klikken.
+- **Fix (aanbevolen, niet toegepast omdat de live nginx-config niet in de repo zit):** in het `server`-blok toevoegen:
+  `add_header X-Content-Type-Options nosniff always; add_header X-Frame-Options DENY always; add_header Referrer-Policy strict-origin-when-cross-origin always; add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;` en daarna een CSP testen (afbeeldingen van `nbg1.your-objectstorage.com`, `connect-src` naar `clr.koodh.com` voor de fallback). Overweeg ook `limit_req` op `/api/`.
+
+### 5. [Laag] Verouderde Python-pakketten in `backend/requirements.txt` – AANBEVELING
+- **Bestand:** `backend/requirements.txt` (o.a. `fastapi==0.110.1` → `starlette==0.37.2`, `pymongo==4.18.2`, `pyasn1==0.6.4`, `dnspython==2.9.0`, `filelock==4.2.4`, `oauthlib==4.0.0`, `python-jose==3.5.0`, `ecdsa==0.19.2`)
+- **Wat is het risico?** pip-audit vindt 54 adviezen in 8 pakketten. Het belangrijkste is starlette 0.37.2 (14 adviezen, o.a. een DoS via de `Range`-header bij `FileResponse`, wat `/api/img` gebruikt, en het niet valideren van de `Host`-header). De andere pakketten worden door `server.py` niet gebruikt. Volgens `DEPLOY.md` installeert productie alleen `fastapi uvicorn httpx pillow python-dotenv` zonder vaste versies, en krijgt dus een recente starlette. Wie de backend met `requirements.txt` installeert, krijgt wel de kwetsbare versies.
+- **Fix (aanbevolen):** `requirements.txt` beperken tot wat de backend echt gebruikt (fastapi, uvicorn, httpx, pillow, python-dotenv) met recente vaste versies. De upgrade van fastapi naar een versie met starlette ≥ 1.0.1 is een grote sprong en is daarom niet automatisch gedaan.
+
+### 6. [Info] Overige npm-audit-meldingen zitten in build-tooling – AANBEVELING
+- **Bestand:** `frontend/package.json` (`react-scripts` 5.0.1, `zod` 3.24.4)
+- **Wat is het risico?** Na de fix blijven er 56 meldingen over (1 kritiek, 9 hoog). Ze zitten bijna allemaal in `react-scripts` en de webpack-devserver (ws, sockjs, websocket-driver, http-proxy-middleware, svgo). Die draaien alleen tijdens `yarn start`/`yarn build`, niet bij bezoekers. `zod` wordt in de broncode niet gebruikt.
+- **Fix (aanbevolen):** op termijn overstappen van Create React App naar Vite (CRA wordt niet meer onderhouden). `zod` 4 is een major-update; verwijderen kan ook, want het wordt niet gebruikt.
+
+### 7. [Info] Sessie-opname van de Emergent-overlay stond in de repo – OPGELOST
+- **Bestand:** `.emergent/recordings/crash-1793059882198.json` en `.md`
+- **Wat is het risico?** Een crash-opname (DOM-snapshot van de preview) was gecommit. Er zitten geen inloggegevens in; wel een Cloudflare Web Analytics-beacon-token (`7f7b…514a`), maar dat is publiek per ontwerp en geen geheim.
+- **Fix:** bestanden uit de index gehaald en `**/.emergent/recordings/` toegevoegd aan `.gitignore`. In de historie blijven ze staan; dat is hier geen probleem.
+
+### 8. [Info] Gecontroleerd zonder problemen
+- Artikel-HTML uit Clara gaat door `DOMPurify.sanitize` voor `dangerouslySetInnerHTML` (`frontend/src/pages/Project.jsx` regel 25 en 92).
+- `/api/experiences/{id}` encodeert het id (`quote(..., safe='')`); de nieuwscache wordt alleen gevuld bij een geldig antwoord.
+- De sitemap escapet het artikel-id; `innerHTML` in `ynnckLogo.js` is een vaste SVG.
+- Geen `eval`, `subprocess`, `pickle`, `yaml.load`, geen debugmodus; uvicorn luistert volgens `DEPLOY.md` alleen op 127.0.0.1.
+- semgrep (lokale regels): 5 meldingen, allemaal vals alarm (zie hierboven).
+
+## Build- en testresultaten (na de fix)
+- `python -m py_compile backend/server.py`: OK.
+- Unit-test `backend/tests/test_iter5_timeout_unit.py` (zonder netwerk): 1 geslaagd. De andere tests in `backend/tests/` roepen een draaiende server/live URL aan en zijn bewust niet uitgevoerd.
+- Extra controle van `valid_src`: echte Clara-URL's worden aanvaard; `?`, `#`, `./`, `//`, `%2e%2e`, `../` en andere domeinen worden geweigerd.
+- Frontend: geïnstalleerd in een kopie (zonder de twee `@emergentbase`-devpakketten, die van een niet-bereikbaar domein komen; ze worden alleen in de devserver gebruikt), `CI=true craco build`: **Compiled successfully**. Geïnstalleerde versies gecontroleerd: react-router 7.18.7, follow-redirects 1.16.3.
+- npm audit (productie-dependencies, tijdelijk lockbestand): 62 → 56 meldingen.
+
+## Wat nog bij jou ligt
+- Geen secrets om te roteren.
+- Aanbevelingen: concurrency-limiet en cache-opruiming voor `/api/img`, security-headers en `limit_req` in nginx (bevinding 4), `requirements.txt` opschonen en fastapi/starlette updaten (bevinding 5), CRA vervangen door Vite (bevinding 6).
+- Er staat geen lockbestand (`yarn.lock`) in de repo, dus elke build kan andere sub-versies ophalen. Overweeg `yarn.lock` te committen.
+
+---
+⚠️ Niet mergen of deployen zonder akkoord van Yannick.
