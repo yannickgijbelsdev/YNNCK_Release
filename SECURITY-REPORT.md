@@ -3,6 +3,8 @@
 **Repository:** `yannickgijbelsdev/YNNCK_Release` (publiek) – gescand op commit `84014e0a28b6a450093c0311854987af7b4c8858`
 **Branch met fixes:** `security/pentest-2026-12-19-0338`
 
+**Bijgewerkt:** 22-12-2026 03:38 (volledige run) – `main` ongewijzigd sinds de vorige run (commit `84014e0a28b6a450093c0311854987af7b4c8858`). Opnieuw gescand met gitleaks (werkboom en volledige git-historie), semgrep (lokale regelset), pip-audit (de frontend heeft geen lockfile in de repo en de frontend-code is ongewijzigd, dus geen nieuwe npm-audit). Geen nieuwe geheimen en geen nieuwe codeproblemen. Eén nieuw dependency-advies (#9, Info, geen actie nodig). Geen nieuwe code-fixes.
+
 ## Samenvatting
 | Ernst | Aantal | Opgelost in deze branch |
 |---|---|---|
@@ -10,7 +12,7 @@
 | Hoog | 0 | 0 |
 | Middel | 1 | 1 |
 | Laag | 4 | 2 |
-| Info | 3 | 1 |
+| Info | 4 | 1 |
 
 Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, en een eigen zoektocht naar wachtwoorden, MongoDB-URL's met inloggegevens, JWT-secrets, standaard admin-accounts, private keys en ooit gecommitte `.env`-bestanden leverde ook niets op. De backend heeft geen login, geen admin-endpoints, geen database en geen uploads; het is een kleine proxy voor Clara-artikels, afbeeldingen en de sitemap.
 
@@ -63,6 +65,11 @@ Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, e
 - De sitemap escapet het artikel-id; `innerHTML` in `ynnckLogo.js` is een vaste SVG.
 - Geen `eval`, `subprocess`, `pickle`, `yaml.load`, geen debugmodus; uvicorn luistert volgens `DEPLOY.md` alleen op 127.0.0.1.
 - semgrep (lokale regels): 5 meldingen, allemaal vals alarm (zie hierboven).
+
+### 9. [Info] Nieuw Pillow-advies zonder fix (CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9) – GEEN ACTIE NU (run 22-12-2026)
+- **Bestand:** `backend/requirements.txt` regel 72 (`pillow==13.0.0`).
+- **Wat is het risico?** Sinds de vorige run meldt pip-audit een nieuw advies voor Pillow 13.0.0. In `ImageMath` kan een deling of modulo van de kleinste 32-bit-waarde door -1 het proces laten crashen. Een aanvaller zou een speciaal gemaakte TIFF moeten aanleveren aan code die `ImageMath` met zo'n deling uitvoert. Deze backend gebruikt `ImageMath` nergens (gecontroleerd met grep in de hele repo), dus de kwetsbare code wordt niet bereikt.
+- **Fix:** er is nog geen Pillow-versie met een fix. Bij de eerstvolgende Pillow-release (13.0.1 of later) de pin ophogen. Tot dan niets te doen.
 
 ## Build- en testresultaten (na de fix)
 - `python -m py_compile backend/server.py`: OK.
