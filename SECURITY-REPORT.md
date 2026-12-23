@@ -5,6 +5,8 @@
 
 **Bijgewerkt:** 22-12-2026 03:38 (volledige run) – `main` ongewijzigd sinds de vorige run (commit `84014e0a28b6a450093c0311854987af7b4c8858`). Opnieuw gescand met gitleaks (werkboom en volledige git-historie), semgrep (lokale regelset), pip-audit (de frontend heeft geen lockfile in de repo en de frontend-code is ongewijzigd, dus geen nieuwe npm-audit). Geen nieuwe geheimen en geen nieuwe codeproblemen. Eén nieuw dependency-advies (#9, Info, geen actie nodig). Geen nieuwe code-fixes.
 
+**Bijgewerkt:** 23-12-2026 03:38 (volledige run) – `main` ongewijzigd sinds de vorige run (commit `84014e0`). Opnieuw gescand met gitleaks (0 treffers) en pip-audit (zelfde 55 adviezen). Nieuw: bevinding 10 (Info, build-tooling). Geen nieuwe code-fixes. De samenvattingstabel hieronder telt de bevindingen van vóór deze update.
+
 ## Samenvatting
 | Ernst | Aantal | Opgelost in deze branch |
 |---|---|---|
@@ -71,6 +73,12 @@ Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, e
 - **Wat is het risico?** Sinds de vorige run meldt pip-audit een nieuw advies voor Pillow 13.0.0. In `ImageMath` kan een deling of modulo van de kleinste 32-bit-waarde door -1 het proces laten crashen. Een aanvaller zou een speciaal gemaakte TIFF moeten aanleveren aan code die `ImageMath` met zo'n deling uitvoert. Deze backend gebruikt `ImageMath` nergens (gecontroleerd met grep in de hele repo), dus de kwetsbare code wordt niet bereikt.
 - **Fix:** er is nog geen Pillow-versie met een fix. Bij de eerstvolgende Pillow-release (13.0.1 of later) de pin ophogen. Tot dan niets te doen.
 
+### 10. [Info] Nieuwe domutils-adviezen in de build-tooling (react-scripts) – AANBEVELING (run 23-12-2026)
+- **Bestand:** `frontend/package.json` (`react-scripts 5.0.1`); er staat geen lockfile in de repo, dus afgeleid uit de afhankelijkheden van `react-scripts 5.0.1`. Dat is dezelfde keten als in GRK, Noxdock en KDH_Clara_NEW, waar `yarn audit` het bevestigt. De bestaande `resolutions` (o.a. `**/postcss-svgo/svgo: 2.8.4`) brengen `domutils` niet boven 2.x.
+- **Wat is het risico?** Op 22-12-2026, na de vorige run, verschenen vijf nieuwe adviezen voor `domutils` tot en met 4.0.2: GHSA-42h4-gpjh-8xhf en GHSA-67qx-9g9r-35qr (hoog) en GHSA-pvqx-4ghw-x6gp, GHSA-5pwf-qwq7-cwxj en GHSA-f3vc-4w2g-4762 (middel). Het gaat telkens om veel CPU-gebruik of een stack overflow bij het verwerken van extreem diep geneste of brede HTML/XML. `domutils` komt hier alleen binnen via de build-keten van `react-scripts` (`svgo` → `css-select` en `html-webpack-plugin` → `pretty-error` → `renderkid` → `css-select`). Die code draait alleen tijdens `yarn build`/`yarn start` op de eigen SVG-, CSS- en HTML-bestanden van het project en zit niet in de bundle die bezoekers krijgen.
+- **Hoe zou een aanvaller dit gebruiken (concept):** alleen door een kwaadaardig, extreem genest SVG- of HTML-bestand in het project of in een dependency te krijgen, zodat de build vastloopt of crasht. Geen risico voor bezoekers of voor de draaiende app.
+- **Fix (aanbeveling):** de fix zit pas in `domutils` 4.1.0, een major-sprong ten opzichte van de 1.x/2.x die `css-select` hier verwacht. Een geforceerde `resolutions`-regel kan de build breken, dus niet toegepast. Neem dit mee in de geplande overstap van CRA/`react-scripts` naar Vite (zie bevinding 6).
+
 ## Build- en testresultaten (na de fix)
 - `python -m py_compile backend/server.py`: OK.
 - Unit-test `backend/tests/test_iter5_timeout_unit.py` (zonder netwerk): 1 geslaagd. De andere tests in `backend/tests/` roepen een draaiende server/live URL aan en zijn bewust niet uitgevoerd.
@@ -82,6 +90,7 @@ Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, e
 - Geen secrets om te roteren.
 - Aanbevelingen: concurrency-limiet en cache-opruiming voor `/api/img`, security-headers en `limit_req` in nginx (bevinding 4), `requirements.txt` opschonen en fastapi/starlette updaten (bevinding 5), CRA vervangen door Vite (bevinding 6).
 - Er staat geen lockbestand (`yarn.lock`) in de repo, dus elke build kan andere sub-versies ophalen. Overweeg `yarn.lock` te committen.
+- Aanbeveling: nieuwe `domutils`-adviezen (bevinding 10) meenemen in een overstap naar Vite.
 
 ---
 ⚠️ Niet mergen of deployen zonder akkoord van Yannick.
