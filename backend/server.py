@@ -131,9 +131,23 @@ def ensure_images(src: str) -> asyncio.Task:
     return task
 
 
+# Object keys from the CMS are plain paths (e.g. content/<uuid>/<name>.jpg). Rejecting query
+# strings, fragments, percent-encoding and empty or dot segments means every image has exactly
+# one accepted spelling, so the cache cannot be filled with endless variants of the same file.
+IMG_KEY_RE = re.compile(r"[A-Za-z0-9_~-][A-Za-z0-9._~-]*(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*")
+
+
+def valid_src(src: str) -> bool:
+    return (
+        src.startswith(IMAGE_ALLOWED_PREFIX)
+        and ".." not in src
+        and IMG_KEY_RE.fullmatch(src[len(IMAGE_ALLOWED_PREFIX):]) is not None
+    )
+
+
 @api_router.get("/img")
 async def image(src: str, w: int = 1200):
-    if not src.startswith(IMAGE_ALLOWED_PREFIX) or ".." in src or "\\" in src or w not in IMG_WIDTHS:
+    if not valid_src(src) or ".." in src or "\\" in src or w not in IMG_WIDTHS:
         raise HTTPException(400, "Invalid image")
     path = img_path(src, w)
     if not path.exists():
@@ -168,7 +182,7 @@ async def warm_images():
             except HTTPException:
                 pass
         for src in dict.fromkeys(srcs):
-            if src.startswith(IMAGE_ALLOWED_PREFIX) and not img_path(src, 800).exists():
+            if valid_src(src) and not img_path(src, 800).exists():
                 try:
                     await ensure_images(src)
                 except HTTPException:
@@ -195,7 +209,9 @@ app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
+    # No endpoint uses cookies or auth headers, so browsers never need to send credentials.
+    # With a '*' origin list Starlette would otherwise reflect any Origin together with credentials.
+    allow_credentials=False,
     allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
     allow_methods=["*"],
     allow_headers=["*"],
