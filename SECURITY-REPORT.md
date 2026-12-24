@@ -7,6 +7,8 @@
 
 **Bijgewerkt:** 23-12-2026 03:38 (volledige run) – `main` ongewijzigd sinds de vorige run (commit `84014e0`). Opnieuw gescand met gitleaks (0 treffers) en pip-audit (zelfde 55 adviezen). Nieuw: bevinding 10 (Info, build-tooling). Geen nieuwe code-fixes. De samenvattingstabel hieronder telt de bevindingen van vóór deze update.
 
+**Bijgewerkt:** 24-12-2026 03:38 (volledige run) – `main` ongewijzigd sinds de vorige run (commit `84014e0`). Opnieuw gescand met gitleaks (werkboom en volledige historie, geen nieuwe geheimen), pip-audit (zelfde adviezen als vorige run) en een audit van de frontend via een tijdelijke lockfile. Nieuw: bevinding 11 (Laag, axios), opgelost in deze branch. De samenvattingstabel hieronder telt de bevindingen van vóór deze update.
+
 ## Samenvatting
 | Ernst | Aantal | Opgelost in deze branch |
 |---|---|---|
@@ -79,7 +81,14 @@ Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, e
 - **Hoe zou een aanvaller dit gebruiken (concept):** alleen door een kwaadaardig, extreem genest SVG- of HTML-bestand in het project of in een dependency te krijgen, zodat de build vastloopt of crasht. Geen risico voor bezoekers of voor de draaiende app.
 - **Fix (aanbeveling):** de fix zit pas in `domutils` 4.1.0, een major-sprong ten opzichte van de 1.x/2.x die `css-select` hier verwacht. Een geforceerde `resolutions`-regel kan de build breken, dus niet toegepast. Neem dit mee in de geplande overstap van CRA/`react-scripts` naar Vite (zie bevinding 6).
 
+### 11. [Laag] Nieuw axios-advies GHSA-6746-99mh-37fc (axios 1.20.0) – OPGELOST (run 24-12-2026)
+- **Bestand:** `frontend/package.json` (`"axios": "1.20.0"`).
+- **Wat is het risico?** Op 22-12-2026 verscheen een nieuw advies (ernst hoog volgens GitHub) voor axios 1.7.6 tot en met 1.20.0. Bij het opruimen van een `AbortSignal` in de fetch-adapter zoekt axios een methode `unsubscribe` op die via de prototype-keten van `Object` kan komen. Als een andere kwetsbaarheid `Object.prototype.unsubscribe` al vervuild heeft, kan dat een onopgevangen fout geven (in Node.js een crash van het proces). In deze frontend is de concrete blootstelling klein: axios draait in de browser (standaard via XHR, niet via fetch) en de code geeft nergens een `signal` of `adapter` mee (gecontroleerd met grep in `frontend/src`).
+- **Hoe zou een aanvaller dit gebruiken (concept):** alleen in combinatie met een apart prototype-pollution-lek in de pagina, en dan nog enkel om een scriptfout te veroorzaken. Geen toegang tot gegevens.
+- **Fix:** `axios` vastgezet op `1.22.0` (dezelfde versie die al in andere Koodh-repos draait; patch/minor-update, geen gedragswijziging). Na de fix meldt de audit geen axios-adviezen meer.
+
 ## Build- en testresultaten (na de fix)
+- **Run 24-12-2026 (axios-fix):** frontend geïnstalleerd in een kopie (zonder de `@emergentbase`-devpakketten, die van een niet-bereikbaar domein komen), `CI=true craco build`: **Compiled successfully**. Geïnstalleerde axios-versie: 1.22.0. `yarn audit`: geen axios-meldingen meer.
 - `python -m py_compile backend/server.py`: OK.
 - Unit-test `backend/tests/test_iter5_timeout_unit.py` (zonder netwerk): 1 geslaagd. De andere tests in `backend/tests/` roepen een draaiende server/live URL aan en zijn bewust niet uitgevoerd.
 - Extra controle van `valid_src`: echte Clara-URL's worden aanvaard; `?`, `#`, `./`, `//`, `%2e%2e`, `../` en andere domeinen worden geweigerd.
