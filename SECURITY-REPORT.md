@@ -9,14 +9,16 @@
 
 **Bijgewerkt:** 24-12-2026 03:38 (volledige run) – `main` ongewijzigd sinds de vorige run (commit `84014e0`). Opnieuw gescand met gitleaks (werkboom en volledige historie, geen nieuwe geheimen), pip-audit (zelfde adviezen als vorige run) en een audit van de frontend via een tijdelijke lockfile. Nieuw: bevinding 11 (Laag, axios), opgelost in deze branch. De samenvattingstabel hieronder telt de bevindingen van vóór deze update.
 
+**Bijgewerkt:** 27-12-2026 18:38 (incrementele run) – nieuwe commit op `main`: `0d1e71ad2a1aad5e2f7d62783157594e65688a0a` ("Redesign ynnck.dev and make the projects load without host settings"). `main` is in deze branch gemerged (zonder conflicten; alle eerdere fixes blijven staan). De nieuwe commit is nagekeken: geen nieuwe geheimen (gitleaks op de nieuwe commit en de hele werkboom: 0 treffers), artikel-HTML gaat nog altijd door DOMPurify, alle nieuwe links komen uit vaste data in `frontend/src/data/site.js`, de nieuwe fontpakketten (`@fontsource-variable/anybody`, `@fontsource-variable/onest`) hebben geen adviezen, en de nieuwe standaardwaarden in `backend/server.py` (regel 38–41) zijn publieke URL's, geen geheimen. Nieuw: bevinding 12 (Laag, build-tooling), opgelost in deze branch. De samenvattingstabel telt nu alle bevindingen tot en met deze run.
+
 ## Samenvatting
 | Ernst | Aantal | Opgelost in deze branch |
 |---|---|---|
 | Kritiek | 0 | 0 |
 | Hoog | 0 | 0 |
 | Middel | 1 | 1 |
-| Laag | 4 | 2 |
-| Info | 4 | 1 |
+| Laag | 6 | 4 |
+| Info | 5 | 1 |
 
 Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, en een eigen zoektocht naar wachtwoorden, MongoDB-URL's met inloggegevens, JWT-secrets, standaard admin-accounts, private keys en ooit gecommitte `.env`-bestanden leverde ook niets op. De backend heeft geen login, geen admin-endpoints, geen database en geen uploads; het is een kleine proxy voor Clara-artikels, afbeeldingen en de sitemap.
 
@@ -87,7 +89,14 @@ Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, e
 - **Hoe zou een aanvaller dit gebruiken (concept):** alleen in combinatie met een apart prototype-pollution-lek in de pagina, en dan nog enkel om een scriptfout te veroorzaken. Geen toegang tot gegevens.
 - **Fix:** `axios` vastgezet op `1.22.0` (dezelfde versie die al in andere Koodh-repos draait; patch/minor-update, geen gedragswijziging). Na de fix meldt de audit geen axios-adviezen meer.
 
+### 12. [Laag] `resolutions` pinden kwetsbare versies van `fast-uri` en `qs` vast – OPGELOST (run 27-12-2026)
+- **Bestand:** `frontend/package.json` regel 102 (`"fast-uri": "3.1.8"`) en regel 104 (`"qs": "6.16.0"`) in het `resolutions`-blok.
+- **Wat is het risico?** Het `resolutions`-blok dwingt voor de hele dependency-boom precies deze versies af, ook als een subpakket een veiligere versie zou toelaten. Voor `fast-uri` 3.1.8 bestaan vier adviezen (GHSA-w74x-v6f9-j3xg en GHSA-wjr9-j795-jxcr middel, GHSA-xhq7-xmqj-769h en GHSA-333x-w4r6-6crp laag: URI-schema- en host-verwarring bij het parsen), opgelost in 3.1.9. Voor `qs` 6.16.0 is er GHSA-6pq8-jhm2-2vcw (middel: een onopgevangen fout in `qs.stringify` met `arrayFormat: 'comma'`), opgelost in 6.16.1. Beide pakketten komen hier alleen binnen via de build-tooling van `react-scripts` (`webpack` → `schema-utils` → `ajv` → `fast-uri`, en `webpack-dev-server` → `express` → `qs`) en zitten niet in de bundle die bezoekers krijgen.
+- **Hoe zou een aanvaller dit gebruiken (concept):** alleen tijdens het bouwen of in de lokale devserver, bv. via een gemanipuleerde URL in een schema of een verzoek aan de devserver. Geen risico voor bezoekers van ynnck.dev.
+- **Fix:** de pins opgehoogd naar `fast-uri` 3.1.9 en `qs` 6.16.1 (patch-updates, al meer dan twee maanden beschikbaar). Build slaagt; de audit van de productie-dependencies daalt van 54 naar 40 meldingen.
+
 ## Build- en testresultaten (na de fix)
+- **Run 27-12-2026 (na merge van `main` + fix 12):** frontend geïnstalleerd in een kopie (zonder de `@emergentbase`-devpakketten), `CI=true craco build`: **Compiled successfully**. Geïnstalleerde versies: fast-uri 3.1.9, qs 6.16.1. `yarn audit` (dependencies): 54 → 40 meldingen (2 laag, 20 middel, 17 hoog, 1 kritiek), allemaal in de build-tooling van `react-scripts` (zie bevinding 6 en 10). `python -m py_compile backend/server.py`: OK.
 - **Run 24-12-2026 (axios-fix):** frontend geïnstalleerd in een kopie (zonder de `@emergentbase`-devpakketten, die van een niet-bereikbaar domein komen), `CI=true craco build`: **Compiled successfully**. Geïnstalleerde axios-versie: 1.22.0. `yarn audit`: geen axios-meldingen meer.
 - `python -m py_compile backend/server.py`: OK.
 - Unit-test `backend/tests/test_iter5_timeout_unit.py` (zonder netwerk): 1 geslaagd. De andere tests in `backend/tests/` roepen een draaiende server/live URL aan en zijn bewust niet uitgevoerd.
