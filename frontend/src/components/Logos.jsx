@@ -2,7 +2,7 @@ const K = () => <svg viewBox="66 26 42 51" aria-hidden="true"><polygon points="9
 
 export const LOGOS = {
   koodh: { name: "Koodh", bg: "#274080" },
-  kmg: { name: "Koodh Media Group", bg: "linear-gradient(135deg,#2D067B,#F96F4F)" },
+  kmg: { name: "Koodh Media Group", bg: "#2D067B" },
   grk: { name: "Radio GRK", bg: "#0E4974", img: "/img/radio-grk.png" },
   radiogroep: { name: "Radiogroep", bg: "#E5484D", img: "/img/radiogroep.png", wide: true },
   topradio: { name: "TOPradio", bg: "#111", img: "/img/topradio.png", wide: true },
@@ -13,17 +13,6 @@ export const LOGOS = {
   autosoft: { name: "Autosoft IT Solutions, Lommel", bg: "#0F1424", img: "/img/autosoft.png", xwide: true },
   mfy: { name: "Lokale Radio MFY", bg: "#5C2273", img: "/img/radio-mfy.png", fill: true },
 };
-
-const RULES = [
-  [/ovb/i, ["ovb"]],
-  [/nostalgie|radiogroep/i, ["radiogroep"]],
-  [/koodh/i, ["koodh", "kmg"]],
-  [/radiobox|thomas more/i, ["radiogroep", "thomasmore"]],
-  [/topradio/i, ["topradio"]],
-  [/grk/i, ["grk"]],
-];
-
-export const logosFor = (title = "") => RULES.find(([re]) => re.test(title))?.[1] || [];
 
 export const Logos = ({ ids, className = "blogos" }) =>
   ids?.length ? (

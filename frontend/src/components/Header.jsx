@@ -1,85 +1,37 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Logo, Right } from "@/components/Bits";
+import { Link, useLocation } from "react-router-dom";
+import { Logo, SectionLink } from "@/components/Parts";
+import { reducedMotion } from "@/lib/motion";
 
-const LINKS = [["work", "Experiences"], ["skills", "What I do"], ["cv", "CV"]];
+const LINKS = [["work", "Work"], ["skills", "What I do"], ["cv", "Timeline"]];
 
 export const Header = () => {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const isHome = pathname === "/";
-  const [scrolled, setScrolled] = useState(false);
-  const prog = useRef(null), nl = useRef(null), ind = useRef(null);
+  const [state, setState] = useState("top");
+  const last = useRef(0);
 
   useEffect(() => {
-    let tk = false;
-    const sc = () => {
-      const y = window.scrollY, H = document.documentElement.scrollHeight - window.innerHeight;
-      prog.current.style.setProperty("--p", (y / Math.max(1, H)).toFixed(4));
-      setScrolled(y > 10);
-      tk = false;
+    const on = () => {
+      const y = window.scrollY, d = y - last.current;
+      if (y < 40) setState("top");
+      else if (d > 4) setState("away");
+      else if (d < -4) setState("back");
+      last.current = y;
     };
-    const on = () => { if (!tk) { tk = true; requestAnimationFrame(sc); } };
     window.addEventListener("scroll", on, { passive: true });
-    sc();
+    on();
     return () => window.removeEventListener("scroll", on);
-  }, [pathname]);
+  }, []);
 
-  useEffect(() => {
-    const links = [...nl.current.querySelectorAll("a")];
-    const move = (a) => {
-      if (!a) { ind.current.style.opacity = 0; links.forEach((l) => l.classList.remove("on")); return; }
-      const r = a.getBoundingClientRect(), p = nl.current.getBoundingClientRect();
-      ind.current.style.width = r.width + "px";
-      ind.current.style.transform = `translateX(${r.left - p.left}px)`;
-      ind.current.style.opacity = 1;
-      links.forEach((l) => l.classList.toggle("on", l === a));
-    };
-    const spy = () => {
-      let cur = null;
-      if (isHome) {
-        links.forEach((a) => { const s = document.getElementById(a.dataset.target); if (s && s.getBoundingClientRect().top < window.innerHeight * 0.45) cur = a; });
-        const ct = document.getElementById("contact");
-        if (ct && ct.getBoundingClientRect().top < window.innerHeight * 0.45) cur = null;
-      }
-      move(cur);
-    };
-    const on = () => requestAnimationFrame(spy);
-    const enters = links.map((a) => { const f = () => move(a); a.addEventListener("mouseenter", f); return f; });
-    window.addEventListener("scroll", on, { passive: true });
-    window.addEventListener("resize", spy);
-    nl.current.addEventListener("mouseleave", spy);
-    const nlEl = nl.current;
-    spy();
-    return () => {
-      window.removeEventListener("scroll", on);
-      window.removeEventListener("resize", spy);
-      nlEl.removeEventListener("mouseleave", spy);
-      links.forEach((a, i) => a.removeEventListener("mouseenter", enters[i]));
-    };
-  }, [isHome]);
-
-  const go = (id) => (e) => { if (!isHome) { e.preventDefault(); navigate(`/#${id}`); } };
+  const home = () => pathname === "/" && window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
 
   return (
-    <>
-      <div className="progress" ref={prog} data-testid="scroll-progress" />
-      <header className={`nav2${scrolled ? " s" : ""}`} data-testid="site-header">
-        <div className="bar">
-          <Link className="nlogo" to="/" onClick={() => isHome && window.scrollTo({ top: 0 })} aria-label="YNNCK, back to top" data-testid="nav-logo">
-            <Logo className="ym" color="#233466" replayEvery={12000} />
-          </Link>
-          <nav className="nlinks" ref={nl} aria-label="Main">
-            <span className="ind" ref={ind} />
-            {LINKS.map(([id, label]) => (
-              <a key={id} href={`${isHome ? "" : "/"}#${id}`} data-target={id} onClick={go(id)} data-testid={`nav-link-${id}`}>{label}</a>
-            ))}
-          </nav>
-          <a className="ncta" href={`${isHome ? "" : "/"}#contact`} onClick={go("contact")} data-testid="nav-cta-contact">
-            Let’s talk <span><Right /></span>
-          </a>
-        </div>
-      </header>
-    </>
+    <header className={`bar ${state}`} data-testid="site-header">
+      <Link className="tlogo" to="/" viewTransition preventScrollReset={pathname === "/"} onClick={home} aria-label="YNNCK, home" data-testid="nav-logo"><Logo className="ym" color="#1C0B4A" /></Link>
+      <nav aria-label="Main">
+        {LINKS.map(([id, text]) => <SectionLink key={id} to={id} data-testid={`nav-link-${id}`}>{text}</SectionLink>)}
+      </nav>
+      <SectionLink className="tcta" to="contact" data-testid="nav-cta-contact">Let’s talk</SectionLink>
+    </header>
   );
 };

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const SITE = process.env.REACT_APP_SITE_URL;
+export const SITE = process.env.REACT_APP_SITE_URL || "https://ynnck.dev";
 export const DEFAULT_DESC = "Yannick Gijbels (YNNCK) is a developer, broadcast engineer and radio imaging producer from Pelt, Belgium. Co-founder of Koodh and founder of Koodh Media Group.";
 export const abs = (u) => (u && !/^https?:/.test(u) ? `${SITE}${u}` : u);
 

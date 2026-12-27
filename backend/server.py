@@ -34,10 +34,11 @@ async def health():
 
 
 # Include the router in the main app
-NEWS_API_BASE = os.environ['NEWS_API_BASE']
-NEWS_SITE_PATH = os.environ['NEWS_SITE_PATH']
-SITE_URL = os.environ['SITE_URL']
-IMAGE_ALLOWED_PREFIX = os.environ['IMAGE_ALLOWED_PREFIX']
+# Public values, so the service also starts on a host where these are not configured
+NEWS_API_BASE = os.environ.get('NEWS_API_BASE') or "https://clr.koodh.com/api/news"
+NEWS_SITE_PATH = os.environ.get('NEWS_SITE_PATH') or "/ynnck/homepagina"
+SITE_URL = os.environ.get('SITE_URL') or "https://ynnck.dev"
+IMAGE_ALLOWED_PREFIX = os.environ.get('IMAGE_ALLOWED_PREFIX') or "https://nbg1.your-objectstorage.com/koodh-clara/"
 IMG_WIDTHS = {480, 800, 1200, 1600}
 IMG_CACHE = Path(tempfile.gettempdir()) / "ynnck-img"
 IMG_CACHE.mkdir(exist_ok=True)

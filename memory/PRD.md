@@ -37,6 +37,11 @@
 - Hero logo row removed; brand logos now in the relevant tiles (intro, skills, CMS project cards via title match, CV timeline). Wordmarks in pill badges.
 - Production ynnck.dev is self-hosted (nginx); /api returns 502 there = backend not running. Backend simplified (Mongo removed), /api/health added, DEPLOY.md with self-host steps.
 
+## Iteration 7 (2026-12): redesign
+- New look in `src/site.css` (flat colours, Anybody variable width + Onest, self-hosted fonts). Idea: what you touch gets wider and the rest gives way (`FitWord`, `Work`, skill rows).
+- CV is an audio session (`Session.jsx`): clips per job, playhead follows scroll or mouse. Jobs live in `data/site.js` with start/end months.
+- Backend and frontend have public defaults for the CMS address, so `/api` no longer depends on host env values.
+
 ## Backlog
 - Video in articles still loads directly from object storage.
 - Client-side retry for images on 503.
