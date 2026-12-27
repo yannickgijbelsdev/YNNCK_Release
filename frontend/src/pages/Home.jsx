@@ -1,72 +1,79 @@
-import { useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
-import { Card, Right, SectionPanel } from "@/components/Bits";
-import { Timeline } from "@/components/Timeline";
-import { useReveal } from "@/hooks/useReveal";
+import { FitWord } from "@/components/FitWord";
+import { Heading, SectionLink } from "@/components/Parts";
+import { Logos } from "@/components/Logos";
+import { Session } from "@/components/Session";
+import { Work } from "@/components/Work";
 import { useMeta } from "@/hooks/useMeta";
-import { ExperienceCards } from "@/components/ExperienceCards";
 import { useExperiences } from "@/lib/api";
-import { EMAIL, HIGHLIGHTS, INTRO, SKILLS, STEPS } from "@/data/site";
+import { EMAIL, FACTS, SKILLS, STEPS } from "@/data/site";
 
-const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-
-const Hero = () => {
-  const pim = useRef(null);
-  useEffect(() => {
-    const sc = () => pim.current && pim.current.style.setProperty("--py", Math.min(80, window.scrollY * 0.12).toFixed(1) + "px");
-    window.addEventListener("scroll", sc, { passive: true });
-    sc();
-    return () => window.removeEventListener("scroll", sc);
-  }, []);
-  return (
-    <div className="hero2 wrap" id="hero" data-testid="section-hero">
-      <div className="panel">
-        <div className="ptxt">
-          <h1 data-testid="hero-title"><span className="sr-only">Yannick Gijbels: developer, broadcast engineer and radio imaging producer from Pelt, Belgium. </span><span className="w" style={{ "--d": 0 }} aria-hidden="true">Building</span><br /><span className="w" style={{ "--d": 1 }} aria-hidden="true">stories.</span></h1>
-          <p className="ask w" style={{ "--d": 3 }}>What can I help you with?</p>
-        </div>
-        <div className="pimg"><img ref={pim} src="/img/portrait.webp" alt="Portrait of Yannick Gijbels, developer and broadcast engineer from Pelt" width="752" height="781" fetchPriority="high" data-testid="hero-portrait" /></div>
+const Skill = ({ s }) => {
+  const inner = (
+    <>
+      <h3>{s.title}</h3>
+      <div>
+        <Logos ids={s.logos} />
+        <p>{s.text}</p>
+        <span className="slink">{s.link}</span>
       </div>
-      <div className="cards3">
-        {INTRO.map((c) => <Card key={c.title} c={c} testid={`intro-card-${slug(c.title)}`} />)}
-      </div>
-    </div>
+    </>
   );
+  return s.href.startsWith("#")
+    ? <SectionLink className="skill" to={s.href.slice(1)}>{inner}</SectionLink>
+    : <a className="skill" href={s.href}>{inner}</a>;
 };
 
 export default function Home() {
-  const { hash } = useLocation();
   const exp = useExperiences();
-  useReveal(`home-${exp.status}`);
   useMeta({ title: "YNNCK · Yannick Gijbels · Developer & broadcast engineer, Pelt", path: "/" });
-
-  useEffect(() => {
-    if (!hash) return;
-    const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView(), 60);
-    return () => clearTimeout(t);
-  }, [hash]);
-
-  const cards = (list, cls, pre) => (
-    <div className={`cards3${cls ? " " + cls : ""}`}>
-      {list.map((c) => <Card key={c.title} c={c} testid={`${pre}-${slug(c.title)}`} />)}
-    </div>
-  );
 
   return (
     <main id="top">
-      <Hero />
-      <SectionPanel id="work" label="Experiences" lines={["Selected", "experiences."]} ask="Projects and work I’ve been part of over the years."
-        cards={<ExperienceCards q={exp} prefix="project-card" />} />
-      <SectionPanel id="skills" label="What I do" lines={["Code, cloud", "and sound."]} ask="Most of my work sits where IT and media meet."
-        cards={cards(SKILLS, "c3", "skill-card")} />
-      <SectionPanel id="cv" label="Curriculum vitae" lines={["Experience."]} tall wide cards={cards(HIGHLIGHTS, "", "highlight-card")}>
-        <p className="ask">From radio host in 2015 to co-founding Koodh. Scroll through the years.</p>
-        <Timeline />
-      </SectionPanel>
-      <SectionPanel id="contact" label="Contact" lines={["Let’s talk."]} ask="Got a project or an idea in mind? Drop me a line. A real person, no ticket numbers."
-        cards={cards(STEPS, "", "contact-step")}>
-        <a className="btn primary" style={{ marginTop: 26 }} href={`mailto:${EMAIL}?subject=Project%20enquiry`} data-testid="contact-email-button">{EMAIL} <Right /></a>
-      </SectionPanel>
+      <section className="hero" data-fitarea data-testid="section-hero">
+        <div className="htext">
+          <h1 data-testid="hero-title"><span>Building</span> <span>stories.</span></h1>
+          <p>I’m Yannick Gijbels. I build websites and web apps, keep radio stations on air and help companies with Microsoft 365.</p>
+          <SectionLink className="btn" to="work">See my work</SectionLink>
+        </div>
+        <img className="hface" src="/img/portrait.webp" alt="Yannick Gijbels" width="752" height="781" fetchPriority="high" data-testid="hero-portrait" />
+        <FitWord text="YNNCK" className="hword" intro />
+      </section>
+
+      <section className="work" id="work" data-testid="section-work">
+        <div className="shead">
+          <Heading lines={["Selected", "experiences"]} />
+          <p>Projects and work I’ve been part of over the years.</p>
+        </div>
+        <Work q={exp} prefix="project-card" />
+      </section>
+
+      <section className="skills" id="skills" data-testid="section-skills">
+        <div className="shead">
+          <Heading lines={["Code, cloud", "and sound"]} />
+          <p>Most of my work sits where IT and media meet.</p>
+        </div>
+        {SKILLS.map((s) => <Skill key={s.title} s={s} />)}
+      </section>
+
+      <section className="cv" id="cv" data-testid="section-cv">
+        <div className="shead">
+          <Heading lines={["Eleven years,", "many tracks"]} />
+          <p>From radio host in 2015 to co-founding Koodh. Open a track to read what I did there.</p>
+        </div>
+        <Session />
+        <dl className="facts">{FACTS.map((f) => <div key={f.title}><dt>{f.title}</dt><dd>{f.text}</dd></div>)}</dl>
+      </section>
+
+      <section className="contact" id="contact" data-fitarea data-testid="section-contact">
+        <div className="cgrid">
+          <div>
+            <h2 className="cask">Got a project or an idea in mind? Drop me a line. A real person, no ticket numbers.</h2>
+            <a className="btn" href={`mailto:${EMAIL}?subject=Project%20enquiry`} data-testid="contact-email-button">{EMAIL}</a>
+          </div>
+          <ol>{STEPS.map((s) => <li key={s.title}><b>{s.title}</b><span>{s.text}</span></li>)}</ol>
+        </div>
+        <a className="cword" href={`mailto:${EMAIL}?subject=Project%20enquiry`} aria-label="Let’s talk, send an e-mail"><FitWord text="LET’S TALK" /></a>
+      </section>
     </main>
   );
 }

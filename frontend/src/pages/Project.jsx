@@ -1,15 +1,13 @@
-import { useEffect, useMemo } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useMemo } from "react";
+import { useParams } from "react-router-dom";
 import DOMPurify from "dompurify";
-import { RotateCw } from "lucide-react";
-import { Right, SectionPanel } from "@/components/Bits";
-import { ExperienceCards } from "@/components/ExperienceCards";
-import { useReveal } from "@/hooks/useReveal";
-import { useMeta } from "@/hooks/useMeta";
+import { Heading, SectionLink } from "@/components/Parts";
+import { Work } from "@/components/Work";
+import { SITE, useMeta } from "@/hooks/useMeta";
 import { imgUrl, useExperience, useExperiences } from "@/lib/api";
 import { EMAIL } from "@/data/site";
 
-const Back = () => <Link className="pback" to="/#work" data-testid="project-back-link"><span><Right /></span> All experiences</Link>;
+const Back = () => <SectionLink className="pback" to="work" data-testid="project-back-link">Back to all work</SectionLink>;
 
 const fmt = (d) => d && new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
@@ -31,7 +29,6 @@ export default function Project() {
     t.content.querySelectorAll(".clara-image-credit").forEach((n, i) => i === 0 && n.remove());
     return { html: t.innerHTML, text: (t.content.textContent || "").replace(/\s+/g, " ").trim() };
   }, [p]);
-  useReveal(`${id}-${a.status}-${list.status}`);
 
   const excerpt = p && (p.excerpt || list.data?.find((x) => x.id === p.id)?.excerpt);
   const desc = excerpt || (text ? (text.length > 158 ? `${text.slice(0, 155).replace(/\s+\S*$/, "")}…` : text) : undefined);
@@ -43,10 +40,10 @@ export default function Project() {
     image: p.image_url ? [imgUrl(p.image_url, 1200)] : undefined,
     datePublished: p.published_at,
     inLanguage: "nl",
-    url: `${process.env.REACT_APP_SITE_URL}/work/${p.id}`,
-    author: { "@type": "Person", name: "Yannick Gijbels", url: `${process.env.REACT_APP_SITE_URL}/` },
+    url: `${SITE}/work/${p.id}`,
+    author: { "@type": "Person", name: "Yannick Gijbels", url: `${SITE}/` },
     publisher: { "@type": "Person", name: "Yannick Gijbels" },
-    isPartOf: { "@id": `${process.env.REACT_APP_SITE_URL}/#website` },
+    isPartOf: { "@id": `${SITE}/#website` },
   }), [p, desc]);
   useMeta({
     title: p ? `${p.title} · YNNCK · Yannick Gijbels` : "YNNCK · Yannick Gijbels",
@@ -57,48 +54,44 @@ export default function Project() {
     jsonLd,
   });
 
-  useEffect(() => { window.scrollTo(0, 0); }, [id]);
-
-  if (a.isLoading) return <main id="top" className="wrap pstate" data-testid="project-loading">Loading…</main>;
-  if (a.isError && a.error?.response?.status !== 404)
+  if (a.isLoading) return <main id="top" className="phead1 pstate" data-testid="project-loading">Loading…</main>;
+  if (a.isError) {
+    const gone = a.error?.response?.status === 404;
     return (
-      <main id="top" data-testid="project-error">
-        <SectionPanel id="project" label="Experiences" lines={["Hmm."]} ask="This experience couldn’t be loaded right now." solo>
-          <button className="pback pretry" onClick={() => a.refetch()} data-testid="project-retry"><span><RotateCw size={14} /></span> Try again</button>
-        </SectionPanel>
+      <main id="top" className="phead1 pstate" data-testid={gone ? "project-not-found" : "project-error"}>
+        <Back />
+        <Heading as="h1" lines={[gone ? "Not found" : "Didn’t load"]} />
+        <p>{gone ? "This project isn’t online any more." : "The project couldn’t be fetched right now."}</p>
+        {!gone && <button className="btn" onClick={() => a.refetch()} data-testid="project-retry">Try again</button>}
       </main>
     );
-  if (a.isError)
-    return (
-      <main id="top" data-testid="project-not-found">
-        <SectionPanel id="project" label="Experiences" lines={["Not found."]} ask="This experience isn’t available (anymore)." solo><Back /></SectionPanel>
-      </main>
-    );
+  }
 
   const credit = p.image_attribution?.credit;
   return (
     <main id="top" data-testid={`project-page-${p.id}`}>
       <article>
-      <SectionPanel id="project" h1 label={<time dateTime={p.published_at}>{fmt(p.published_at) || "Experience"}</time>} lines={[p.title]} ask={excerpt} solo><Back /></SectionPanel>
-
-      <div className="wrap pdetail">
+        <header className="phead1">
+          <Back />
+          <Heading as="h1" key={p.id} lines={p.title.split(/(?<=\/)\s*/)} />
+          {excerpt && <p>{excerpt}</p>}
+          <time dateTime={p.published_at}>{fmt(p.published_at)}</time>
+        </header>
         {p.image_url && (
           <figure className="pfig" data-testid="project-image">
-            <img src={imgUrl(p.image_url, 1600)} alt={p.title} fetchPriority="high" />
+            <img src={imgUrl(p.image_url, 1600)} style={{ backgroundImage: `url("${imgUrl(p.image_url, 800)}")` }} alt={p.title} fetchPriority="high" />
             {credit && <figcaption>© {credit}</figcaption>}
           </figure>
         )}
         <div className="pcopy">
           <div className="pbody" lang="nl" data-testid="project-body" dangerouslySetInnerHTML={{ __html: html }} />
-          <div className="pactions">
-            <a className="btn primary" href={`mailto:${EMAIL}?subject=${encodeURIComponent(`About ${p.title}`)}`} data-testid="project-email-button">Ask about this project <Right /></a>
-          </div>
+          <a className="btn" href={`mailto:${EMAIL}?subject=${encodeURIComponent(`About ${p.title}`)}`} data-testid="project-email-button">Ask about this project</a>
         </div>
-      </div>
       </article>
-
-      <SectionPanel id="more" label="Experiences" lines={["More work."]} ask="Other projects I’ve been part of."
-        cards={<ExperienceCards q={list} exclude={p.id} prefix="more-card" />} />
+      <section className="work" data-testid="section-more">
+        <div className="shead"><Heading lines={["More work"]} /></div>
+        <Work q={list} exclude={p.id} prefix="more-card" />
+      </section>
     </main>
   );
 }
