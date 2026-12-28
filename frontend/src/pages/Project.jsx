@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { useParams } from "react-router-dom";
 import DOMPurify from "dompurify";
-import { Heading, SectionLink } from "@/components/Parts";
+import { SectionLink } from "@/components/Parts";
 import { Work } from "@/components/Work";
 import { SITE, useMeta } from "@/hooks/useMeta";
 import { imgUrl, useExperience, useExperiences } from "@/lib/api";
 import { EMAIL } from "@/data/site";
 
-const Back = () => <SectionLink className="pback" to="work" data-testid="project-back-link">Back to all work</SectionLink>;
+const Back = () => <SectionLink className="pback" to="work" data-testid="project-back-link">All projects</SectionLink>;
 
 const fmt = (d) => d && new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
@@ -60,7 +60,7 @@ export default function Project() {
     return (
       <main id="top" className="phead1 pstate" data-testid={gone ? "project-not-found" : "project-error"}>
         <Back />
-        <Heading as="h1" lines={[gone ? "Not found" : "Didn’t load"]} />
+        <h1>{gone ? "Project not found" : "This project didn’t load"}</h1>
         <p>{gone ? "This project isn’t online any more." : "The project couldn’t be fetched right now."}</p>
         {!gone && <button className="btn" onClick={() => a.refetch()} data-testid="project-retry">Try again</button>}
       </main>
@@ -73,7 +73,7 @@ export default function Project() {
       <article>
         <header className="phead1">
           <Back />
-          <Heading as="h1" key={p.id} lines={p.title.split(/(?<=\/)\s*/)} />
+          <h1>{p.title}</h1>
           {excerpt && <p>{excerpt}</p>}
           <time dateTime={p.published_at}>{fmt(p.published_at)}</time>
         </header>
@@ -85,11 +85,11 @@ export default function Project() {
         )}
         <div className="pcopy">
           <div className="pbody" lang="nl" data-testid="project-body" dangerouslySetInnerHTML={{ __html: html }} />
-          <a className="btn" href={`mailto:${EMAIL}?subject=${encodeURIComponent(`About ${p.title}`)}`} data-testid="project-email-button">Ask about this project</a>
+          <a className="btn dark" href={`mailto:${EMAIL}?subject=${encodeURIComponent(`About ${p.title}`)}`} data-testid="project-email-button">Ask about this project</a>
         </div>
       </article>
       <section className="work" data-testid="section-more">
-        <div className="shead"><Heading lines={["More work"]} /></div>
+        <h2>More projects</h2>
         <Work q={list} exclude={p.id} prefix="more-card" />
       </section>
     </main>

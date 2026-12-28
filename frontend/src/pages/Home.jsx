@@ -1,26 +1,47 @@
-import { FitWord } from "@/components/FitWord";
-import { Heading, SectionLink } from "@/components/Parts";
-import { Logos } from "@/components/Logos";
-import { Session } from "@/components/Session";
+import { useEffect, useRef } from "react";
+import { SectionLink } from "@/components/Parts";
+import { LOGOS } from "@/data/logos";
+import { Cv } from "@/components/Cv";
 import { Work } from "@/components/Work";
 import { useMeta } from "@/hooks/useMeta";
 import { useExperiences } from "@/lib/api";
-import { EMAIL, FACTS, SKILLS, STEPS } from "@/data/site";
+import { reducedMotion } from "@/lib/motion";
+import { CLIENTS, EMAIL, FACTS, SERVICES, STEPS } from "@/data/site";
 
-const Skill = ({ s }) => {
-  const inner = (
-    <>
-      <h3>{s.title}</h3>
-      <div>
-        <Logos ids={s.logos} />
-        <p>{s.text}</p>
-        <span className="slink">{s.link}</span>
+const MAIL = `mailto:${EMAIL}?subject=Project%20enquiry`;
+
+const Hero = () => {
+  const ref = useRef(null);
+  // The backdrop moves a little slower than the page, which gives the hero depth.
+  useEffect(() => {
+    if (reducedMotion()) return undefined;
+    let raf = 0;
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; ref.current?.style.setProperty("--y", `${Math.min(window.scrollY, 1200) * 0.18}px`); });
+    };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => { window.removeEventListener("scroll", on); cancelAnimationFrame(raf); };
+  }, []);
+  return (
+    <section className="hero" ref={ref} data-testid="section-hero">
+      <img className="scene" src="/img/hero.webp" alt="" fetchPriority="high" />
+      <img className="face" src="/img/portrait.webp" alt="Yannick Gijbels" width="752" height="781" data-testid="hero-portrait" />
+      <div className="wrap htext">
+        <h1 data-testid="hero-title">Websites, IT and broadcast technology.</h1>
+        <p>I’m Yannick Gijbels, co-founder of Koodh and founder of Koodh Media Group. I build websites and web apps, support companies with Microsoft 365 and keep radio stations on air.</p>
+        <div className="actions">
+          <SectionLink className="btn" to="contact">Discuss your project</SectionLink>
+          <SectionLink className="btn line" to="work">View projects</SectionLink>
+        </div>
       </div>
-    </>
+      <div className="clients">
+        <div className="wrap">
+          <p>Worked with</p>
+          <ul>{CLIENTS.map((id) => <li key={id} className={`cl-${id}`}><img src={LOGOS[id].img} alt={LOGOS[id].name} /></li>)}</ul>
+        </div>
+      </div>
+    </section>
   );
-  return s.href.startsWith("#")
-    ? <SectionLink className="skill" to={s.href.slice(1)}>{inner}</SectionLink>
-    : <a className="skill" href={s.href}>{inner}</a>;
 };
 
 export default function Home() {
@@ -29,50 +50,58 @@ export default function Home() {
 
   return (
     <main id="top">
-      <section className="hero" data-fitarea data-testid="section-hero">
-        <div className="htext">
-          <h1 data-testid="hero-title"><span>Building</span> <span>stories.</span></h1>
-          <p>I’m Yannick Gijbels. I build websites and web apps, keep radio stations on air and help companies with Microsoft 365.</p>
-          <SectionLink className="btn" to="work">See my work</SectionLink>
+      <Hero />
+
+      <section className="services" id="services" data-testid="section-services">
+        <div className="wrap split">
+          <div className="side">
+            <h2>Services</h2>
+            <p>Most of my work sits where IT and media meet.</p>
+          </div>
+          <div>
+            {SERVICES.map((s) => (
+              <article className="service" key={s.title}>
+                <h3>{s.title}</h3>
+                <div>
+                  <p>{s.text}</p>
+                  <a href={s.href}>{s.link}</a>
+                </div>
+                <ul>{s.points.map((x) => <li key={x}>{x}</li>)}</ul>
+              </article>
+            ))}
+          </div>
         </div>
-        <img className="hface" src="/img/portrait.webp" alt="Yannick Gijbels" width="752" height="781" fetchPriority="high" data-testid="hero-portrait" />
-        <FitWord text="YNNCK" className="hword" intro />
       </section>
 
       <section className="work" id="work" data-testid="section-work">
-        <div className="shead">
-          <Heading lines={["Selected", "experiences"]} />
-          <p>Projects and work I’ve been part of over the years.</p>
+        <div className="wrap">
+          <h2>Projects</h2>
+          <Work q={exp} prefix="project-card" />
         </div>
-        <Work q={exp} prefix="project-card" />
-      </section>
-
-      <section className="skills" id="skills" data-testid="section-skills">
-        <div className="shead">
-          <Heading lines={["Code, cloud", "and sound"]} />
-          <p>Most of my work sits where IT and media meet.</p>
-        </div>
-        {SKILLS.map((s) => <Skill key={s.title} s={s} />)}
       </section>
 
       <section className="cv" id="cv" data-testid="section-cv">
-        <div className="shead">
-          <Heading lines={["Eleven years,", "many tracks"]} />
-          <p>From radio host in 2015 to co-founding Koodh. Open a track to read what I did there.</p>
+        <div className="wrap split">
+          <div className="side">
+            <h2>Experience</h2>
+            <p>From radio host in 2015 to co-founding Koodh in 2026.</p>
+            <dl>{FACTS.map((f) => <div key={f.title}><dt>{f.title}</dt><dd>{f.text}</dd></div>)}</dl>
+          </div>
+          <Cv />
         </div>
-        <Session />
-        <dl className="facts">{FACTS.map((f) => <div key={f.title}><dt>{f.title}</dt><dd>{f.text}</dd></div>)}</dl>
       </section>
 
-      <section className="contact" id="contact" data-fitarea data-testid="section-contact">
-        <div className="cgrid">
-          <div>
-            <h2 className="cask">Got a project or an idea in mind? Drop me a line. A real person, no ticket numbers.</h2>
-            <a className="btn" href={`mailto:${EMAIL}?subject=Project%20enquiry`} data-testid="contact-email-button">{EMAIL}</a>
+      <section className="contact" id="contact" data-testid="section-contact">
+        <div className="wrap">
+          <div className="ctop">
+            <div>
+              <h2>Tell me about your project</h2>
+              <p>You talk to me directly. No ticket numbers.</p>
+            </div>
+            <a className="btn" href={MAIL} data-testid="contact-email-button">{EMAIL}</a>
           </div>
-          <ol>{STEPS.map((s) => <li key={s.title}><b>{s.title}</b><span>{s.text}</span></li>)}</ol>
+          <ol>{STEPS.map((s) => <li key={s.title}><h3>{s.title}</h3><p>{s.text}</p></li>)}</ol>
         </div>
-        <a className="cword" href={`mailto:${EMAIL}?subject=Project%20enquiry`} aria-label="Let’s talk, send an e-mail"><FitWord text="LET’S TALK" /></a>
       </section>
     </main>
   );
