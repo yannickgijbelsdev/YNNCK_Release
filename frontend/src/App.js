@@ -1,5 +1,5 @@
-import "@fontsource-variable/anybody/wdth.css";
-import "@fontsource-variable/onest";
+import "@fontsource-variable/red-hat-display";
+import "@fontsource-variable/red-hat-text";
 import "@/site.css";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration } from "react-router-dom";
 import { Header } from "@/components/Header";
