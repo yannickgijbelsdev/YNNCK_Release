@@ -11,6 +11,8 @@
 
 **Bijgewerkt:** 27-12-2026 18:38 (incrementele run) – nieuwe commit op `main`: `0d1e71ad2a1aad5e2f7d62783157594e65688a0a` ("Redesign ynnck.dev and make the projects load without host settings"). `main` is in deze branch gemerged (zonder conflicten; alle eerdere fixes blijven staan). De nieuwe commit is nagekeken: geen nieuwe geheimen (gitleaks op de nieuwe commit en de hele werkboom: 0 treffers), artikel-HTML gaat nog altijd door DOMPurify, alle nieuwe links komen uit vaste data in `frontend/src/data/site.js`, de nieuwe fontpakketten (`@fontsource-variable/anybody`, `@fontsource-variable/onest`) hebben geen adviezen, en de nieuwe standaardwaarden in `backend/server.py` (regel 38–41) zijn publieke URL's, geen geheimen. Nieuw: bevinding 12 (Laag, build-tooling), opgelost in deze branch. De samenvattingstabel telt nu alle bevindingen tot en met deze run.
 
+**Bijgewerkt:** 29-12-2026 03:38 (volledige run) – `main` (nu commit `d50b9fb`) is in deze branch gemerged (gewone merge; `frontend/package.json` automatisch samengevoegd). Nieuw op `main`: één commit van 28-12-2026 (zakelijker ontwerp voor ynnck.dev: nieuwe lettertypes `@fontsource-variable/red-hat-*`, CV-tijdlijn, aangepaste home- en projectpagina). Nagekeken: alle nieuwe links en teksten komen uit vaste data in `data/site.js`; de bestaande `dangerouslySetInnerHTML` in `Project.jsx` gaat nog altijd door DOMPurify; geen nieuwe netwerkverzoeken of invoer. Opnieuw gescand met gitleaks (werkboom en volledige historie van alle branches: geen nieuwe geheimen, alleen de bekende treffers) en pip-audit (geen nieuwe adviezen ten opzichte van de vorige run). Nieuw: **bevinding 13 (Info, aanbeveling)**. `yarn install` en `yarn build` na de merge: OK (Compiled successfully). De samenvattingstabel hieronder telt de bevindingen van vóór deze update.
+
 ## Samenvatting
 | Ernst | Aantal | Opgelost in deze branch |
 |---|---|---|
@@ -95,6 +97,12 @@ Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, e
 - **Hoe zou een aanvaller dit gebruiken (concept):** alleen tijdens het bouwen of in de lokale devserver, bv. via een gemanipuleerde URL in een schema of een verzoek aan de devserver. Geen risico voor bezoekers van ynnck.dev.
 - **Fix:** de pins opgehoogd naar `fast-uri` 3.1.9 en `qs` 6.16.1 (patch-updates, al meer dan twee maanden beschikbaar). Build slaagt; de audit van de productie-dependencies daalt van 54 naar 40 meldingen.
 
+### 13. [Info] Nieuw advies voor webpack-dev-middleware in de dev-server (react-scripts) – AANBEVELING (run 29-12-2026)
+- **Bestand:** `frontend/package.json` (`react-scripts 5.0.1` → `webpack-dev-server 4` → `webpack-dev-middleware 5.3.4`); vastgesteld met `npm audit` op een tijdelijk gegenereerde lockfile (de repo heeft er geen).
+- **Wat is het risico?** GHSA-g84c-rxfj-3j2c (hoog volgens de advisory): path traversal in webpack-dev-middleware vóór 7.4.6 als `publicPath` niet op een `/` eindigt. Dit pakket draait alleen tijdens `yarn start` (de lokale dev-server) en zit niet in de productiebuild die bezoekers krijgen. CRA zet `publicPath` standaard op `/`, dus de kwetsbare situatie doet zich hier normaal niet voor.
+- **Hoe zou een aanvaller dit gebruiken (concept):** iemand die de dev-server van een ontwikkelaar kan bereiken (bv. op hetzelfde netwerk) vraagt met een gemanipuleerd pad bestanden buiten de buildmap op. Niet van toepassing op productie.
+- **Fix (aanbeveling):** de fix zit pas in de 7.x-reeks, die niet samengaat met `webpack-dev-server 4` uit `react-scripts`. Een geforceerde `resolutions`-regel breekt de dev-server, dus niet toegepast. Meenemen in de overstap van CRA naar Vite; tot dan de dev-server niet op een publiek of gedeeld netwerk draaien.
+
 ## Build- en testresultaten (na de fix)
 - **Run 27-12-2026 (na merge van `main` + fix 12):** frontend geïnstalleerd in een kopie (zonder de `@emergentbase`-devpakketten), `CI=true craco build`: **Compiled successfully**. Geïnstalleerde versies: fast-uri 3.1.9, qs 6.16.1. `yarn audit` (dependencies): 54 → 40 meldingen (2 laag, 20 middel, 17 hoog, 1 kritiek), allemaal in de build-tooling van `react-scripts` (zie bevinding 6 en 10). `python -m py_compile backend/server.py`: OK.
 - **Run 24-12-2026 (axios-fix):** frontend geïnstalleerd in een kopie (zonder de `@emergentbase`-devpakketten, die van een niet-bereikbaar domein komen), `CI=true craco build`: **Compiled successfully**. Geïnstalleerde axios-versie: 1.22.0. `yarn audit`: geen axios-meldingen meer.
@@ -109,6 +117,7 @@ Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, e
 - Aanbevelingen: concurrency-limiet en cache-opruiming voor `/api/img`, security-headers en `limit_req` in nginx (bevinding 4), `requirements.txt` opschonen en fastapi/starlette updaten (bevinding 5), CRA vervangen door Vite (bevinding 6).
 - Er staat geen lockbestand (`yarn.lock`) in de repo, dus elke build kan andere sub-versies ophalen. Overweeg `yarn.lock` te committen.
 - Aanbeveling: nieuwe `domutils`-adviezen (bevinding 10) meenemen in een overstap naar Vite.
+- Aanbeveling (run 29-12-2026): het nieuwe webpack-dev-middleware-advies (GHSA-g84c-rxfj-3j2c) meenemen in de overstap van CRA/`react-scripts` naar Vite.
 
 ---
 ⚠️ Niet mergen of deployen zonder akkoord van Yannick.
