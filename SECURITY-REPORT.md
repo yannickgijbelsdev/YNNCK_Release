@@ -13,6 +13,8 @@
 
 **Bijgewerkt:** 29-12-2026 03:38 (volledige run) – `main` (nu commit `d50b9fb`) is in deze branch gemerged (gewone merge; `frontend/package.json` automatisch samengevoegd). Nieuw op `main`: één commit van 28-12-2026 (zakelijker ontwerp voor ynnck.dev: nieuwe lettertypes `@fontsource-variable/red-hat-*`, CV-tijdlijn, aangepaste home- en projectpagina). Nagekeken: alle nieuwe links en teksten komen uit vaste data in `data/site.js`; de bestaande `dangerouslySetInnerHTML` in `Project.jsx` gaat nog altijd door DOMPurify; geen nieuwe netwerkverzoeken of invoer. Opnieuw gescand met gitleaks (werkboom en volledige historie van alle branches: geen nieuwe geheimen, alleen de bekende treffers) en pip-audit (geen nieuwe adviezen ten opzichte van de vorige run). Nieuw: **bevinding 13 (Info, aanbeveling)**. `yarn install` en `yarn build` na de merge: OK (Compiled successfully). De samenvattingstabel hieronder telt de bevindingen van vóór deze update.
 
+**Bijgewerkt:** 30-12-2026 03:38 (volledige run) – `main` ongewijzigd sinds de vorige run (commit `d50b9fb`), en geen nieuwe commits op welke branch ook. Gitleaks is daarom niet opnieuw gedraaid: de volledige historie is in de vorige run gescand en sindsdien niet veranderd. Opnieuw gescand met pip-audit (zelfde 55 adviezen als de vorige run) en de frontend-audit: `npm audit` op een tijdelijk gegenereerde lockfile (de repo heeft er geen) toont vijf nieuwe adviezen van vandaag voor `html-minifier-terser` 6.1.0. Nieuw: **bevinding 14 (Info, aanbeveling)**. Geen nieuwe code-fixes, dus geen nieuwe build nodig. De samenvattingstabel hieronder telt de bevindingen van vóór deze update.
+
 ## Samenvatting
 | Ernst | Aantal | Opgelost in deze branch |
 |---|---|---|
@@ -103,6 +105,12 @@ Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, e
 - **Hoe zou een aanvaller dit gebruiken (concept):** iemand die de dev-server van een ontwikkelaar kan bereiken (bv. op hetzelfde netwerk) vraagt met een gemanipuleerd pad bestanden buiten de buildmap op. Niet van toepassing op productie.
 - **Fix (aanbeveling):** de fix zit pas in de 7.x-reeks, die niet samengaat met `webpack-dev-server 4` uit `react-scripts`. Een geforceerde `resolutions`-regel breekt de dev-server, dus niet toegepast. Meenemen in de overstap van CRA naar Vite; tot dan de dev-server niet op een publiek of gedeeld netwerk draaien.
 
+### 14. [Info] Vijf nieuwe adviezen voor html-minifier-terser in de build-keten (react-scripts), nog zonder fix – AANBEVELING (run 30-12-2026)
+- **Bestand:** `frontend/package.json` (`react-scripts 5.0.1` → `html-webpack-plugin 5` → `html-minifier-terser 6.1.0`); vastgesteld met `npm audit` op een tijdelijk gegenereerde lockfile (de repo heeft er geen). Wordt alleen tijdens `yarn build` toegepast op `frontend/public/index.html`.
+- **Wat is het risico?** Op 30-12-2026 gepubliceerd voor alle versies t/m 8.0.0, nog zonder gepatchte versie: GHSA-8hjf-fpv2-qp3w / CVE-2026-162110 (hoog volgens de advisory: trage reguliere expressies, een klein gemaakt HTML-document blokkeert de minifier seconden tot minuten) en vier adviezen (middel) waarbij onschuldig ogende invoer na het minifyen HTML wordt die scripts uitvoert: GHSA-rhj3-8v7v-9x9v (`noscript`/`noframes`/`noembed`), GHSA-8qm5-hj8f-2jcg (misvormde markup), GHSA-64vc-xmc6-68xc (`minifyURLs` maakt van een same-origin-URL een `javascript:`-link) en GHSA-w94h-pxwq-2r67 (`processScripts`). CRA minifiet enkel het eigen `public/index.html` (met o.a. `minifyCSS`, `minifyJS` en `minifyURLs` aan). Dat is vaste, zelfgeschreven HTML uit de repo, zonder invoer van bezoekers of derden. De minifier draait niet in productie en zit niet in de bundel.
+- **Hoe zou een aanvaller dit gebruiken (concept):** alleen wie `public/index.html` zelf kan aanpassen (en dus al schrijfrechten op de repo heeft) kan HTML aanleveren die na het minifyen anders uitvalt dan bedoeld, of de build laten vastlopen. Voor bezoekers van de site is er vandaag geen aanvalspad.
+- **Fix (aanbeveling):** er bestaat nog geen versie met een fix, dus een `resolutions`-regel helpt niet; niets aangepast. Meenemen in de overstap van CRA naar Vite (Vite gebruikt html-minifier-terser standaard niet), of zodra er een gepatchte release is die versie via `resolutions` vastzetten. Tot dan in `public/index.html` geen ge-escapete `</script>`- of `</noscript>`-varianten en geen `javascript:`-achtige URL's toevoegen.
+
 ## Build- en testresultaten (na de fix)
 - **Run 27-12-2026 (na merge van `main` + fix 12):** frontend geïnstalleerd in een kopie (zonder de `@emergentbase`-devpakketten), `CI=true craco build`: **Compiled successfully**. Geïnstalleerde versies: fast-uri 3.1.9, qs 6.16.1. `yarn audit` (dependencies): 54 → 40 meldingen (2 laag, 20 middel, 17 hoog, 1 kritiek), allemaal in de build-tooling van `react-scripts` (zie bevinding 6 en 10). `python -m py_compile backend/server.py`: OK.
 - **Run 24-12-2026 (axios-fix):** frontend geïnstalleerd in een kopie (zonder de `@emergentbase`-devpakketten, die van een niet-bereikbaar domein komen), `CI=true craco build`: **Compiled successfully**. Geïnstalleerde axios-versie: 1.22.0. `yarn audit`: geen axios-meldingen meer.
@@ -118,6 +126,7 @@ Geen gelekte secrets gevonden: gitleaks (volledige historie) leverde niets op, e
 - Er staat geen lockbestand (`yarn.lock`) in de repo, dus elke build kan andere sub-versies ophalen. Overweeg `yarn.lock` te committen.
 - Aanbeveling: nieuwe `domutils`-adviezen (bevinding 10) meenemen in een overstap naar Vite.
 - Aanbeveling (run 29-12-2026): het nieuwe webpack-dev-middleware-advies (GHSA-g84c-rxfj-3j2c) meenemen in de overstap van CRA/`react-scripts` naar Vite.
+- Aanbeveling (run 30-12-2026): de nieuwe html-minifier-terser-adviezen (bevinding 14, nog zonder fix) meenemen in de overstap van CRA/`react-scripts` naar Vite.
 
 ---
 ⚠️ Niet mergen of deployen zonder akkoord van Yannick.
