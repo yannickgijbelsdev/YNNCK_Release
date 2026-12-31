@@ -88,3 +88,6 @@ android-sdk/
 credentials.json
 *.key
 .credentials
+
+# overlay crash/session-replay dumps
+**/.emergent/recordings/
